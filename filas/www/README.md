@@ -1,23 +1,21 @@
 filas/
 
-      ├── api.php
+      ├── api.php (conexão com o banco e funcionalidades do backend)
       
-      ├── config.js
+      ├── config.js (funções auxiliares)
       
-      ├── qrcode.min.js
+      ├── qrcode.min.js (biblioteca para geração de QR code)
+                  
+      ├── recepcao.html (módulo para o recepcionista)
       
-      ├── index.html
+      ├── atendente.html (módulo para o guichê do atendente)
       
-      ├── recepcao.html
+      ├── admin.html (módulo administrativo / relatórios)
       
-      ├── atendente.html
+      ├── tv.html (módulo para apresentação na TV)
       
-      ├── admin.html
+      ├── qr_paciente.html (módulo para exibir o QR code ao usuário / informações)
       
-      ├── tv.html
-      
-      ├── qr_paciente.html
-      
-      └── ficha.html
+      └── ficha.html (módulo para monitoramento da ficha pelo usuário a partir do QR)
       
 
