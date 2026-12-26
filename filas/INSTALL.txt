@@ -1,0 +1,81 @@
+* Ambiente testado:
+Debian 12
+PHP 8.2
+MariaDB 10.11
+Apache 2.4.72
+
+* Recursos de hardware:
+1GB de RAM
+2 cores
+20 GB de disco
+
+* Criar banco farmacia_fila
+CREATE DATABASE IF NOT EXISTS farmacia_fila
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+* Restaurar o dump: 
+mysql -u root  farmacia_fila < farmacia_fila.sql
+
+* Permissões para o usuário fila_user (senha inicial "ZuxXiDSjG1e" )
+
+CREATE USER 'fila_user'@'localhost' IDENTIFIED BY 'ZuxXiDSjG1e';
+GRANT ALL PRIVILEGES ON farmacia_fila.* TO 'fila_user'@'localhost';
+FLUSH PRIVILEGES;
+
+* Criar os usuários iniciais:
+php -r '
+$DB_HOST="127.0.0.1";
+$DB_NAME="farmacia_fila";
+$DB_USER="fila_user";
+$DB_PASS="ZuxXiDSjG1e";
+
+$usuarios = [
+  ["admin@farmacia.local",    "Administrador", "admin",    "farmaciaXX@"],
+  ["recepcao@farmacia.local", "Recepção",      "operador", "recepcaoXX@"],
+  ["opera1@farmacia.local",   "Guichê 1",      "operador", "opera01@"],
+  ["opera2@farmacia.local",   "Guichê 2",      "operador", "opera02@"],
+  ["opera3@farmacia.local",   "Guichê 3",      "operador", "opera03@"],
+  ["opera4@farmacia.local",   "Guichê 4",      "operador", "opera04@"],
+  ["opera5@farmacia.local",   "Guichê 5",      "operador", "opera05@"],
+  ["opera6@farmacia.local",   "Guichê 6",      "operador", "opera06@"],
+];
+$pdo = new PDO(
+  "mysql:host={$DB_HOST};dbname={$DB_NAME};charset=utf8mb4",
+  $DB_USER,
+  $DB_PASS,
+  [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+);
+$stmt = $pdo->prepare(
+  "INSERT INTO operadores (email, senha_hash, nome, perfil, ativo)
+   VALUES (?, ?, ?, ?, 1)
+   ON DUPLICATE KEY UPDATE nome=VALUES(nome), perfil=VALUES(perfil), ativo=1"
+);
+foreach ($usuarios as [$email, $nome, $perfil, $senha]) {
+  $stmt->execute([$email, password_hash($senha, PASSWORD_DEFAULT), $nome, $perfil]);
+}
+echo "Seed concluido.\n";
+'
+
+* Alterar os dados de acesso ao banco no arquivo api.php
+const DB_HOST = "127.0.0.1";
+const DB_NAME = "farmacia_fila";
+const DB_USER = "fila_user";
+const DB_PASS = "ZuxXiDSjG1e";
+
+* Alterar a variável BASE_URL_PUBLICA de acordo com o endereço/URL do servidor web:
+export const BASE_URL_PUBLICA = "http://192.168.254.54/filas";
+
+* Copiar os arquivos para a pasta que está sendo apontada pela BASE_URL_PUBLICA:
+ filas/
+      ├── api.php
+      ├── config.js
+      ├── qrcode.min.js
+      ├── index.html
+      ├── recepcao.html
+      ├── atendente.html
+      ├── admin.html
+      ├── tv.html
+      ├── qr_paciente.html
+      └── ficha.html
+
+Observação: trocar as senhas padrão ao colocar o sistema em produção
