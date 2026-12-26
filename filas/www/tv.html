@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel TV — Chamada de Senhas (LAN)</title>
+  <style>
+    :root {
+      --bg: #0b1320; --panel: #132035; --card: #1b2c48; --text: #f8fafc;
+      --muted: #94a3b8; --g: #3b82f6; --c: #14b8a6; --p: #f87171; --accent: #facc15;
+      --repeat-bg: #3b2a08; --repeat-border: #f59e0b; --repeat-text: #fde047;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+    #overlayStart {
+      position: fixed; inset: 0; z-index: 50; background: rgba(11, 19, 32, 0.96);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 24px; text-align: center;
+    }
+    #btnAtivarTV {
+      background: var(--accent); color: #0b1320; font-size: 24px; font-weight: 900;
+      padding: 18px 34px; border: none; border-radius: 14px; cursor: pointer; margin-top: 18px;
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 28px; background: var(--panel); border-bottom: 1px solid #24385a;
+    }
+    .btn-mini {
+      background: #24385a; color: var(--text); border: none;
+      padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    main {
+      flex: 1; display: grid; grid-template-columns: 1.45fr 1fr;
+      gap: 24px; padding: 24px 28px; align-items: stretch;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .principal {
+      background: var(--panel); border-radius: 20px; padding: 32px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; border: 2px solid #294066;
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+    .principal.repetida {
+      background: var(--repeat-bg);
+      border-color: var(--repeat-border);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25) inset;
+    }
+    .rotulo-atual { font-size: 24px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; }
+    .linha-senha-principal {
+      display: flex; align-items: baseline; justify-content: center; gap: 10px;
+      margin: 14px 0; flex-wrap: wrap;
+    }
+    .senha-gigante {
+      font-size: clamp(84px, 15vw, 185px); font-weight: 900; line-height: 1.05;
+      letter-spacing: 4px;
+    }
+    .asteriscos-principal {
+      font-size: clamp(44px, 7vw, 88px); font-weight: 900;
+      color: var(--repeat-text); letter-spacing: 2px; line-height: 1;
+    }
+    .guiche-gigante {
+      font-size: clamp(34px, 5vw, 64px); font-weight: 800; color: var(--accent);
+      background: var(--card); padding: 12px 32px; border-radius: 16px;
+    }
+    .categoria-label { font-size: 26px; font-weight: 700; margin-top: 14px; }
+    .historico-painel {
+      background: var(--panel); border-radius: 20px; padding: 24px;
+      border: 1px solid #24385a; display: flex; flex-direction: column;
+    }
+    .historico-painel h2 { margin: 0 0 16px; font-size: 22px; color: var(--muted); }
+    .lista-hist { display: flex; flex-direction: column; gap: 12px; }
+    .item-hist {
+      background: var(--card); border-radius: 12px; padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: center;
+      border-left: 6px solid var(--g); border-right: 2px solid transparent;
+    }
+    .item-hist.C { border-left-color: var(--c); }
+    .item-hist.P { border-left-color: var(--p); }
+    .item-hist.repetida {
+      background: var(--repeat-bg);
+      border-right-color: var(--repeat-border);
+      border-top: 1px solid rgba(245, 158, 11, 0.45);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.45);
+    }
+    .hist-senha { font-size: 30px; font-weight: 900; display: inline-flex; align-items: baseline; gap: 6px; }
+    .asteriscos-hist { color: var(--repeat-text); font-size: 24px; letter-spacing: 1px; }
+    .hist-guiche { font-size: 22px; font-weight: 800; color: var(--accent); }
+    .hist-cat { font-size: 14px; color: var(--muted); }
+    .item-hist.repetida .hist-cat { color: var(--repeat-text); }
+  </style>
+</head>
+<body>
+  <div id="overlayStart">
+    <h1 style="margin:0; font-size:34px;">Farmácia — Painel da TV</h1>
+    <p style="max-width:540px; color:var(--muted); font-size:18px; line-height:1.5;">
+      Toque no botão abaixo para liberar o som de aviso, a voz em português e entrar em tela cheia.
+    </p>
+    <button id="btnAtivarTV">Iniciar Painel com Som e Tela Cheia</button>
+  </div>
+
+  <header>
+    <div>
+      <strong style="font-size:20px;">Farmácia Estadual — Chamada de Senhas</strong>
+      <span id="dataPainel" style="color:var(--muted); margin-left:14px;"></span>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <button id="btnTestarVoz" class="btn-mini">Testar Voz</button>
+      <button id="btnTelaCheia" class="btn-mini">Tela Cheia</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="painelPrincipal" class="principal">
+      <div class="rotulo-atual">Senha Atual</div>
+      <div class="linha-senha-principal">
+        <div id="tvSenha" class="senha-gigante">---</div>
+        <div id="tvAsteriscos" class="asteriscos-principal" aria-label=""></div>
+      </div>
+      <div id="tvGuiche" class="guiche-gigante">Aguardando</div>
+      <div id="tvCategoria" class="categoria-label" style="color:var(--muted);">—</div>
+    </section>
+
+    <aside class="historico-painel">
+      <h2>Últimas 6 Chamadas</h2>
+      <div id="listaHistorico" class="lista-hist"></div>
+    </aside>
+  </main>
+
+  <script type="module">
+    import { POLL_MS, CATEGORIAS, hojeISO, apiEstado } from "./config.js";
+
+    const overlayStart = document.getElementById("overlayStart");
+    const btnAtivarTV = document.getElementById("btnAtivarTV");
+    const btnTestarVoz = document.getElementById("btnTestarVoz");
+    const btnTelaCheia = document.getElementById("btnTelaCheia");
+    const dataPainel = document.getElementById("dataPainel");
+    const painelPrincipal = document.getElementById("painelPrincipal");
+    const tvSenha = document.getElementById("tvSenha");
+    const tvAsteriscos = document.getElementById("tvAsteriscos");
+    const tvGuiche = document.getElementById("tvGuiche");
+    const tvCategoria = document.getElementById("tvCategoria");
+    const listaHistorico = document.getElementById("listaHistorico");
+
+    const dia = hojeISO();
+    dataPainel.textContent = `• ${dia}`;
+
+    let audioCtx = null;
+    let vozPronta = false;
+    let ultimoEventoChave = null;
+    let primeiraCarga = true;
+    let consultando = false;
+
+    function corCategoria(cat) {
+      if (cat === "P") return "var(--p)";
+      if (cat === "C") return "var(--c)";
+      return "var(--g)";
+    }
+
+    function montarAsteriscos(qtd) {
+      const n = Math.max(0, Number(qtd) || 0);
+      return "*".repeat(n);
+    }
+
+    function tocarCampainha() {
+      if (!audioCtx) return;
+      const agora = audioCtx.currentTime;
+      [587.33, 880].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, agora + idx * 0.22);
+        gain.gain.setValueAtTime(0.0001, agora + idx * 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.18, agora + idx * 0.22 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, agora + idx * 0.22 + 0.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(agora + idx * 0.22);
+        osc.stop(agora + idx * 0.22 + 0.48);
+      });
+    }
+
+    function falarChamada(item) {
+      if (!vozPronta || !("speechSynthesis" in window) || !item) return;
+      window.speechSynthesis.cancel();
+
+      const nomeCat = CATEGORIAS[item.cat]?.nome || "";
+      const numeroLimpo = Number(item.num) || "";
+      const texto = `Senha ${nomeCat} número ${numeroLimpo}, guichê ${item.guiche}.`;
+
+      const utter = new SpeechSynthesisUtterance(texto);
+      utter.lang = "pt-BR";
+      utter.rate = 0.84;
+
+      const vozes = window.speechSynthesis.getVoices();
+      const vozPtBr = vozes.find((v) => v.lang && v.lang.toLowerCase().startsWith("pt-br"))
+        || vozes.find((v) => v.lang && v.lang.toLowerCase().startsWith("pt"));
+      if (vozPtBr) utter.voice = vozPtBr;
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function entrarTelaCheia() {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch (_) {}
+    }
+
+    btnAtivarTV.addEventListener("click", async () => {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+      }
+      vozPronta = true;
+      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+      overlayStart.style.display = "none";
+      await entrarTelaCheia();
+      tocarCampainha();
+    });
+
+    btnTelaCheia.addEventListener("click", entrarTelaCheia);
+
+    btnTestarVoz.addEventListener("click", () => {
+      vozPronta = true;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      tocarCampainha();
+      setTimeout(() => falarChamada({ cat: "P", num: 1, guiche: 2 }), 450);
+    });
+
+    /**
+     * Consolida histórico por ficha (senha + guichê), contando repetições
+     * a partir de registros com repetida == 1 após a chamada original.
+     */
+    function consolidarHistorico(itens) {
+      if (!Array.isArray(itens) || itens.length === 0) return [];
+
+      // Ordena cronologicamente para contar repetições com precisão
+      const cronologico = [...itens].sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+      const mapa = new Map();
+
+      cronologico.forEach((it) => {
+        const senha = String(it.senha || "");
+        const guiche = Number(it.guiche) || 0;
+        const chave = `${senha}|${guiche}`;
+        const ehRepetida = Number(it.repetida) === 1;
+
+        if (!mapa.has(chave)) {
+          mapa.set(chave, {
+            ...it,
+            guiche,
+            repeticoes: ehRepetida ? 1 : 0,
+            ultimoTs: Number(it.ts) || 0
+          });
+        } else {
+          const atual = mapa.get(chave);
+          atual.repeticoes += ehRepetida ? 1 : 1;
+          atual.ultimoTs = Math.max(atual.ultimoTs, Number(it.ts) || 0);
+          atual.cat = it.cat || atual.cat;
+          atual.num = it.num ?? atual.num;
+        }
+      });
+
+      return Array.from(mapa.values())
+        .sort((a, b) => b.ultimoTs - a.ultimoTs)
+        .slice(0, 6);
+    }
+
+    function renderHistorico(itens) {
+      listaHistorico.innerHTML = "";
+      const consolidado = consolidarHistorico(itens);
+
+      if (consolidado.length === 0) {
+        listaHistorico.innerHTML = `<div style="color:var(--muted);">Nenhuma chamada registrada hoje.</div>`;
+        return;
+      }
+
+      consolidado.forEach((it) => {
+        const qtdRep = Number(it.repeticoes) || 0;
+        const repetida = qtdRep > 0;
+        const estrelas = montarAsteriscos(qtdRep);
+        const nomeCat = CATEGORIAS[it.cat]?.nome || it.cat;
+
+        const div = document.createElement("div");
+        div.className = `item-hist ${it.cat || "G"}${repetida ? " repetida" : ""}`;
+        div.title = repetida ? `Repetida ${qtdRep}x` : "Chamada original";
+        div.innerHTML = `
+          <div>
+            <div class="hist-senha" style="color:${repetida ? "var(--repeat-text)" : corCategoria(it.cat)}">
+              <span>${it.senha}</span>
+              ${estrelas ? `<span class="asteriscos-hist">${estrelas}</span>` : ""}
+            </div>
+            <div class="hist-cat">${nomeCat}${repetida ? ` • ${qtdRep}x repetida` : ""}</div>
+          </div>
+          <div class="hist-guiche">Guichê ${it.guiche}</div>
+        `;
+        listaHistorico.appendChild(div);
+      });
+    }
+
+    async function cicloEstado() {
+      if (consultando) return;
+      consultando = true;
+      try {
+        const estado = await apiEstado(dia);
+        const item = estado.atual;
+        const historico = estado.historico || [];
+        const consolidado = consolidarHistorico(historico);
+
+        if (item) {
+          const matchHist = consolidado.find(
+            (h) => h.senha === item.senha && Number(h.guiche) === Number(item.guiche)
+          );
+          const qtdRep = matchHist
+            ? Number(matchHist.repeticoes) || 0
+            : (Number(item.repetida) === 1 ? 1 : 0);
+          const repetida = qtdRep > 0;
+
+          painelPrincipal.classList.toggle("repetida", repetida);
+          tvSenha.textContent = item.senha;
+          tvSenha.style.color = repetida ? "var(--repeat-text)" : corCategoria(item.cat);
+          tvAsteriscos.textContent = montarAsteriscos(qtdRep);
+          tvAsteriscos.setAttribute("aria-label", repetida ? `Repetida ${qtdRep} vezes` : "");
+          tvGuiche.textContent = `Guichê ${item.guiche}`;
+          tvCategoria.textContent = `${CATEGORIAS[item.cat]?.nome || item.cat}${repetida ? ` • Repetida (${qtdRep}x)` : ""}`;
+          tvCategoria.style.color = repetida ? "var(--repeat-text)" : corCategoria(item.cat);
+
+          const chave = `${item.ts || ""}-${item.senha}-${item.guiche}-${item.repetida || 0}`;
+          if (!primeiraCarga && chave !== ultimoEventoChave) {
+            tocarCampainha();
+            setTimeout(() => falarChamada(item), 500);
+          }
+          ultimoEventoChave = chave;
+        }
+        primeiraCarga = false;
+        renderHistorico(historico);
+      } catch (_) {
+      } finally {
+        consultando = false;
+      }
+    }
+
+    cicloEstado();
+    setInterval(cicloEstado, POLL_MS);
+  </script>
+</body>
+</html>

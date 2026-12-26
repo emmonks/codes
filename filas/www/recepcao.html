@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recepção — Gestão de Senhas (LAN)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9; --card: #ffffff; --text: #0f172a; --muted: #475569;
+      --border: #cbd5e1; --g: #1d4ed8; --c: #0f766e; --p: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 20px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 18px;
+    }
+    .login-box { max-width: 420px; margin: 40px auto; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    input, select {
+      width: 100%; padding: 10px 12px; font-size: 15px;
+      border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; background: #fff;
+    }
+    button { cursor: pointer; border: none; border-radius: 10px; font-weight: 700; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #0f172a; color: #fff; padding: 12px 18px; font-size: 15px; width: 100%; }
+    .btn-logout { background: #e2e8f0; color: #0f172a; padding: 8px 14px; font-size: 14px; }
+    .grid-emitir { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .btn-cat {
+      padding: 20px 16px; color: #fff; text-align: left;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .btn-cat.G { background: var(--g); }
+    .btn-cat.C { background: var(--c); }
+    .btn-cat.P { background: var(--p); }
+    .btn-cat .titulo { font-size: 22px; }
+    .btn-cat .sub { font-size: 14px; opacity: 0.92; font-weight: 500; }
+    .resumo-linha {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--muted);
+    }
+    .pill {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 999px;
+      padding: 5px 12px; font-weight: 600; color: var(--text);
+    }
+    .emissao-resultado {
+      display: grid; grid-template-columns: 1fr auto; gap: 24px;
+      align-items: center; margin-top: 10px;
+    }
+    @media (max-width: 640px) {
+      .emissao-resultado { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    }
+    .senha-destaque { font-size: 56px; font-weight: 900; letter-spacing: 2px; line-height: 1.1; }
+    .link-ficha {
+      word-break: break-all; font-size: 13px; color: var(--muted);
+      background: #f8fafc; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); margin-top: 10px;
+    }
+    .status-msg { margin-top: 10px; font-weight: 600; min-height: 22px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="loginCard" class="card login-box">
+      <h1 style="margin-top:0;">Recepção — Login</h1>
+      <p style="color:var(--muted); margin-top:0;">Acesse com a conta local da equipe.</p>
+      <form id="loginForm">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" required autocomplete="username" placeholder="recepcao@farmacia.local" />
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" required autocomplete="current-password" placeholder="••••••••" />
+        <button type="submit" class="btn-primary">Entrar</button>
+      </form>
+      <div id="loginErro" class="status-msg" style="color:#b91c1c;"></div>
+    </div>
+
+    <div id="painelCard" class="hidden">
+      <header>
+        <div>
+          <h1 style="margin:0;">Recepção de Senhas</h1>
+          <div id="infoDiaUsuario" style="color:var(--muted); font-size:14px; margin-top:4px;"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="./qr_paciente.html" target="_blank" class="btn-logout" style="text-decoration:none; display:inline-flex; align-items:center;">Abrir Monitor QR</a>
+          <button id="btnSair" class="btn-logout">Sair</button>
+        </div>
+      </header>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Emitir Nova Ficha (Limite: 200 por categoria)</h2>
+        <div class="grid-emitir">
+          <button class="btn-cat G" data-cat="G">
+            <span class="titulo">Geral (G)</span>
+            <span class="sub" id="contG">Emitidas: 0 / 200</span>
+          </button>
+          <button class="btn-cat C" data-cat="C">
+            <span class="titulo">Cadastro (C)</span>
+            <span class="sub" id="contC">Emitidas: 0 / 200</span>
+          </button>
+          <button class="btn-cat P" data-cat="P">
+            <span class="titulo">Prioritário (P)</span>
+            <span class="sub" id="contP">Emitidas: 0 / 200</span>
+          </button>
+        </div>
+
+        <div class="resumo-linha">
+          <span class="pill" id="resumoAtual">TV: ---</span>
+          <span class="pill" id="resumoG">G: cham. 0 / agu. 0</span>
+          <span class="pill" id="resumoC">C: cham. 0 / agu. 0</span>
+          <span class="pill" id="resumoP">P: cham. 0 / agu. 0</span>
+        </div>
+
+        <div id="statusEmissao" class="status-msg"></div>
+      </div>
+
+      <div id="ultimaFichaCard" class="card hidden">
+        <h2 style="margin-top:0;">Última Ficha Gerada</h2>
+        <div class="emissao-resultado">
+          <div>
+            <div style="color:var(--muted); font-size:14px;">Entregar ficha física reutilizável de mesmo número (se sem celular):</div>
+            <div id="senhaGeradaTexto" class="senha-destaque">---</div>
+            <div id="categoriaGeradaTexto" style="font-size:18px; font-weight:700; margin-top:4px;"></div>
+            <div id="urlFichaTexto" class="link-ficha"></div>
+          </div>
+          <div id="qrBox" style="width:190px; height:190px; display:flex; align-items:center; justify-content:center;"></div>
+        </div>
+      </div>
+
+      <details class="card">
+        <summary style="cursor:pointer; font-weight:800;">Repetir QR no Monitor do Paciente (Sem Alterar Fila)</summary>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-top:14px;">
+          <div style="min-width:160px;">
+            <label for="reCat">Categoria</label>
+            <select id="reCat">
+              <option value="P">Prioritário (P)</option>
+              <option value="C">Cadastro (C)</option>
+              <option value="G">Geral (G)</option>
+            </select>
+          </div>
+          <div style="width:120px;">
+            <label for="reNum">Número</label>
+            <input id="reNum" type="number" min="1" max="200" placeholder="Ex.: 42" />
+          </div>
+          <div style="width:170px;">
+            <label for="reDia">Data</label>
+            <input id="reDia" type="date" />
+          </div>
+          <div style="margin-bottom:14px;">
+            <button id="btnRepetirMonitor" type="button" class="btn-logout" style="padding:11px 16px;">
+              Mostrar QR no Monitor
+            </button>
+          </div>
+        </div>
+        <div id="statusRepetir" class="status-msg"></div>
+      </details>
+    </div>
+  </div>
+
+  <script src="./qrcode.min.js"></script>
+  <script type="module">
+    import {
+      API_URL, BASE_URL_PUBLICA, POLL_MS, LIMITE_POR_CATEGORIA,
+      CATEGORIAS, ORDEM_CATEGORIAS, hojeISO, formatarSenha, apiPost, apiEstado
+    } from "./config.js";
+
+    const loginCard = document.getElementById("loginCard");
+    const painelCard = document.getElementById("painelCard");
+    const loginForm = document.getElementById("loginForm");
+    const loginErro = document.getElementById("loginErro");
+    const btnSair = document.getElementById("btnSair");
+    const infoDiaUsuario = document.getElementById("infoDiaUsuario");
+    const statusEmissao = document.getElementById("statusEmissao");
+    const ultimaFichaCard = document.getElementById("ultimaFichaCard");
+    const senhaGeradaTexto = document.getElementById("senhaGeradaTexto");
+    const categoriaGeradaTexto = document.getElementById("categoriaGeradaTexto");
+    const urlFichaTexto = document.getElementById("urlFichaTexto");
+    const qrBox = document.getElementById("qrBox");
+
+    const resumoAtual = document.getElementById("resumoAtual");
+    const resumoG = document.getElementById("resumoG");
+    const resumoC = document.getElementById("resumoC");
+    const resumoP = document.getElementById("resumoP");
+
+    const CANAL_QR = "farmacia_qr_paciente";
+    const CHAVE_STORAGE = "farmacia_qr_atual_v1";
+    const bcQr = ("BroadcastChannel" in window) ? new BroadcastChannel(CANAL_QR) : null;
+
+    const reCat = document.getElementById("reCat");
+    const reNum = document.getElementById("reNum");
+    const reDia = document.getElementById("reDia");
+    const btnRepetirMonitor = document.getElementById("btnRepetirMonitor");
+    const statusRepetir = document.getElementById("statusRepetir");
+    reDia.value = hojeISO();
+
+    let timerPoll = null;
+    let emailAtual = "";
+    let ultimoEstadoDia = null; 
+
+    function pararPoll() {
+      if (timerPoll) {
+        clearInterval(timerPoll);
+        timerPoll = null;
+      }
+    }
+
+    async function enviarQrParaMonitor(dia, cat, num, reemissao = false) {
+      const payload = { dia, cat, num: Number(num), reemissao: Boolean(reemissao), ts: Date.now() };
+      const res = await apiPost("qr_monitor_set", payload);
+      const confirmado = res?.qr || payload;
+
+      try {
+        localStorage.setItem(CHAVE_STORAGE, JSON.stringify(confirmado));
+        bcQr?.postMessage(confirmado);
+      } catch (_) {}
+
+      return confirmado;
+    }
+
+    function renderizarQrCode(containerEl, texto) {
+      containerEl.innerHTML = "";
+      if (typeof window.QRCode !== "function") {
+        throw new Error("Biblioteca de QR Code não carregada.");
+      }
+      new window.QRCode(containerEl, {
+        text: texto,
+        width: 190,
+        height: 190,
+        correctLevel: window.QRCode.CorrectLevel?.M ?? 0
+      });
+    }
+
+    async function atualizarContadores() {
+      try {
+        const dia = hojeISO();
+        const estado = await apiEstado(dia);
+        infoDiaUsuario.textContent = `Data: ${estado.dia} • Operador: ${emailAtual}`;
+
+        const atual = estado.atual;
+        ultimoEstadoDia = estado;
+        resumoAtual.textContent = atual
+          ? `TV: ${atual.senha} (Guichê ${atual.guiche})`
+          : "TV: ---";
+
+        ORDEM_CATEGORIAS.forEach((cat) => {
+          const emitida = Number(estado.filas?.[cat]?.emitida || 0);
+          const chamada = Number(estado.filas?.[cat]?.chamada || 0);
+          const aguardando = Math.max(0, emitida - chamada);
+
+          const el = document.getElementById(`cont${cat}`);
+          if (el) el.textContent = `Emitidas: ${emitida} / ${LIMITE_POR_CATEGORIA}`;
+          const btn = document.querySelector(`.btn-cat[data-cat="${cat}"]`);
+          if (btn) btn.disabled = emitida >= LIMITE_POR_CATEGORIA;
+
+          const pill = { G: resumoG, C: resumoC, P: resumoP }[cat];
+          if (pill) pill.textContent = `${cat}: cham. ${chamada} / agu. ${aguardando}`;
+        });
+      } catch (_) {}
+    }
+
+    function iniciarPainel(email) {
+      emailAtual = email;
+      loginCard.classList.add("hidden");
+      painelCard.classList.remove("hidden");
+      atualizarContadores();
+      pararPoll();
+      timerPoll = setInterval(atualizarContadores, POLL_MS);
+    }
+
+    async function checarSessao() {
+      try {
+        const res = await fetch(`${API_URL}?acao=sessao`, { credentials: "same-origin", cache: "no-store" });
+        const data = await res.json();
+        if (data.ok && data.autenticado) {
+          iniciarPainel(data.email || "");
+        } else {
+          pararPoll();
+          painelCard.classList.add("hidden");
+          loginCard.classList.remove("hidden");
+        }
+      } catch {
+        loginErro.textContent = "Não foi possível conectar ao servidor local.";
+      }
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginErro.textContent = "";
+      const email = document.getElementById("email").value.trim();
+      const senha = document.getElementById("senha").value;
+      try {
+        const res = await apiPost("login", { email, senha });
+        iniciarPainel(res.email || email);
+      } catch (err) {
+        loginErro.textContent = `Falha no login: ${err.message}`;
+      }
+    });
+
+    btnSair.addEventListener("click", async () => {
+      try { await apiPost("logout"); } catch (_) {}
+      checarSessao();
+    });
+
+    function montarUrlFicha(dia, cat, num) {
+      const url = new URL(`${BASE_URL_PUBLICA}/ficha.html`);
+      url.searchParams.set("dia", dia);
+      url.searchParams.set("cat", cat);
+      url.searchParams.set("num", String(num));
+      return url.toString();
+    }
+
+    async function emitirSenha(cat) {
+      const dia = hojeISO();
+      statusEmissao.style.color = "#0f172a";
+      statusEmissao.textContent = `Gerando senha ${CATEGORIAS[cat].nome}...`;
+
+      try {
+        const res = await apiPost("emitir", { cat, dia });
+        const urlFicha = montarUrlFicha(dia, cat, res.num);
+
+        ultimaFichaCard.classList.remove("hidden");
+        senhaGeradaTexto.textContent = res.senha;
+        senhaGeradaTexto.style.color = CATEGORIAS[cat].cor;
+        categoriaGeradaTexto.textContent = `Categoria: ${CATEGORIAS[cat].nome}`;
+        urlFichaTexto.textContent = urlFicha;
+        renderizarQrCode(qrBox, urlFicha);
+        await enviarQrParaMonitor(dia, cat, res.num, false);
+
+        statusEmissao.style.color = "#15803d";
+        statusEmissao.textContent = `Ficha ${res.senha} emitida com sucesso.`;
+        await atualizarContadores();
+      } catch (err) {
+        statusEmissao.style.color = "#b91c1c";
+        statusEmissao.textContent = `Erro ao emitir ficha: ${err.message}`;
+      }
+    }
+
+  btnRepetirMonitor.addEventListener("click", async () => {
+      const cat = reCat.value;
+      const num = Number(reNum.value);
+      const dia = reDia.value || hojeISO();
+
+      if (!Number.isInteger(num) || num < 1 || num > LIMITE_POR_CATEGORIA) {
+        statusRepetir.style.color = "#b91c1c";
+        statusRepetir.textContent = `Informe um número entre 1 e ${LIMITE_POR_CATEGORIA}.`;
+        return;
+      }
+
+      // Pré-validação rápida com o último estado conhecido do dia corrente
+      if (dia === hojeISO() && ultimoEstadoDia?.filas?.[cat]) {
+        const emitidaDia = Number(ultimoEstadoDia.filas[cat].emitida || 0);
+        if (num > emitidaDia) {
+          statusRepetir.style.color = "#b91c1c";
+          statusRepetir.textContent =
+            emitidaDia === 0
+              ? `Nenhuma ficha ${cat} foi emitida hoje.`
+              : `Ficha ${formatarSenha(cat, num)} ainda não foi emitida hoje (última: ${formatarSenha(cat, emitidaDia)}).`;
+          return;
+        }
+      }
+
+      statusRepetir.style.color = "#0f172a";
+      statusRepetir.textContent = "Validando ficha e enviando QR...";
+
+      try {
+        await enviarQrParaMonitor(dia, cat, num, true);
+        statusRepetir.style.color = "#15803d";
+        statusRepetir.textContent = `QR de ${formatarSenha(cat, num)} (${dia}) enviado ao monitor (sem alterar fila).`;
+      } catch (err) {
+        statusRepetir.style.color = "#b91c1c";
+        statusRepetir.textContent = err.message || "Não foi possível reemitir o QR.";
+      }
+    });
+
+    checarSessao();
+  </script>
+</body>
+</html>

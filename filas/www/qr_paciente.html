@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR da Ficha e Painel — Paciente</title>
+  <style>
+    :root {
+      --bg: #0b1320; --panel: #132035; --card: #1b2c48; --text: #f8fafc;
+      --muted: #94a3b8; --accent: #facc15; --g: #3b82f6; --c: #14b8a6; --p: #f87171;
+      --rep-bg: #3b2a08; --rep-border: #f59e0b; --rep-text: #fde047;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; padding: 22px;
+    }
+    @media (max-width: 920px) { body { grid-template-columns: 1fr; } }
+    .painel {
+      background: var(--panel); border: 1px solid #24385a; border-radius: 20px;
+      padding: 24px; display: flex; flex-direction: column;
+    }
+    .qr-box-wrap {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; gap: 12px;
+    }
+    .selo {
+      font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+      padding: 5px 12px; border-radius: 999px; background: #24385a; color: var(--text);
+    }
+    .selo.reemissao { background: var(--rep-bg); color: var(--rep-text); border: 1px solid var(--rep-border); }
+    .ficha-num { font-size: clamp(48px, 7vw, 84px); font-weight: 900; line-height: 1.05; }
+    .qr-frame {
+      background: #ffffff; padding: 16px; border-radius: 18px;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 252px; min-height: 252px;
+    }
+    .url-pequena { font-size: 12px; color: var(--muted); word-break: break-all; max-width: 440px; }
+
+    .tv-atual {
+      background: var(--card); border-radius: 16px; padding: 18px; text-align: center;
+      border: 2px solid #2b4570; margin-bottom: 18px;
+    }
+    .tv-atual.repetida { background: var(--rep-bg); border-color: var(--rep-border); }
+    .tv-senha { font-size: 64px; font-weight: 900; line-height: 1.05; }
+    .tv-asteriscos { color: var(--rep-text); font-size: 36px; font-weight: 900; margin-left: 6px; }
+    .tv-guiche { font-size: 28px; font-weight: 800; color: var(--accent); margin-top: 6px; }
+
+    .hist-lista { display: flex; flex-direction: column; gap: 10px; }
+    .hist-item {
+      background: var(--card); border-radius: 12px; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      border-left: 6px solid var(--g);
+    }
+    .hist-item.C { border-left-color: var(--c); }
+    .hist-item.P { border-left-color: var(--p); }
+    .hist-item.repetida { background: var(--rep-bg); border-right: 2px solid var(--rep-border); }
+  </style>
+</head>
+<body>
+  <section class="painel">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+      <strong>Acompanhe sua Ficha no Celular</strong>
+      <span id="seloModo" class="selo">Aguardando</span>
+    </div>
+    <div class="qr-box-wrap">
+      <div id="fichaTitulo" class="ficha-num">---</div>
+      <div id="fichaCategoria" style="font-size:20px; font-weight:700; color:var(--muted);">Escaneie o QR Code</div>
+      <div class="qr-frame">
+        <div id="qrDestino"></div>
+      </div>
+      <div id="qrUrl" class="url-pequena"></div>
+    </div>
+  </section>
+
+  <aside class="painel">
+    <h2 style="margin:0 0 12px; font-size:18px; color:var(--muted);">Chamada Atual na TV</h2>
+    <div id="tvAtualCard" class="tv-atual">
+      <div>
+        <span id="tvSenha" class="tv-senha">---</span>
+        <span id="tvAsteriscos" class="tv-asteriscos"></span>
+      </div>
+      <div id="tvGuiche" class="tv-guiche">Aguardando</div>
+      <div id="tvCat" style="margin-top:4px; color:var(--muted); font-weight:700;">—</div>
+    </div>
+
+    <h2 style="margin:0 0 10px; font-size:18px; color:var(--muted);">Últimas Chamadas</h2>
+    <div id="histLista" class="hist-lista"></div>
+  </aside>
+
+  <script src="./qrcode.min.js"></script>
+  <script type="module">
+    import { API_URL, BASE_URL_PUBLICA, POLL_MS, CATEGORIAS, hojeISO, formatarSenha, apiEstado } from "./config.js";
+
+    const CANAL_QR = "farmacia_qr_paciente";
+    const CHAVE_STORAGE = "farmacia_qr_atual_v1";
+
+    const seloModo = document.getElementById("seloModo");
+    const fichaTitulo = document.getElementById("fichaTitulo");
+    const fichaCategoria = document.getElementById("fichaCategoria");
+    const qrDestino = document.getElementById("qrDestino");
+    const qrUrl = document.getElementById("qrUrl");
+
+    const tvAtualCard = document.getElementById("tvAtualCard");
+    const tvSenha = document.getElementById("tvSenha");
+    const tvAsteriscos = document.getElementById("tvAsteriscos");
+    const tvGuiche = document.getElementById("tvGuiche");
+    const tvCat = document.getElementById("tvCat");
+    const histLista = document.getElementById("histLista");
+
+    let ultimoPayloadKey = "";
+
+    function montarUrl(dia, cat, num) {
+      const url = new URL(`${BASE_URL_PUBLICA}/ficha.html`);
+      url.searchParams.set("dia", dia);
+      url.searchParams.set("cat", cat);
+      url.searchParams.set("num", String(num));
+      return url.toString();
+    }
+
+    function renderizarQr(payload) {
+      if (!payload || !CATEGORIAS[payload.cat] || !payload.num) return;
+      const dia = payload.dia || hojeISO();
+      const cat = String(payload.cat).toUpperCase();
+      const num = Number(payload.num);
+      const reemissao = Boolean(payload.reemissao);
+      const url = montarUrl(dia, cat, num);
+
+      seloModo.textContent = reemissao ? "Reemissão de QR" : "Nova Ficha";
+      seloModo.className = `selo${reemissao ? " reemissao" : ""}`;
+
+      fichaTitulo.textContent = formatarSenha(cat, num);
+      fichaTitulo.style.color = CATEGORIAS[cat].cor;
+      fichaCategoria.textContent = `${CATEGORIAS[cat].nome} • ${dia}`;
+      qrUrl.textContent = url;
+
+      qrDestino.innerHTML = "";
+      if (typeof window.QRCode !== "function") {
+        qrDestino.innerHTML = `<span style="color:#b91c1c; font-weight:700; padding:12px;">qrcode.min.js não carregado</span>`;
+        return;
+      }
+
+      try {
+        new window.QRCode(qrDestino, {
+          text: url,
+          width: 220,
+          height: 220,
+          correctLevel: window.QRCode.CorrectLevel?.M ?? 0
+        });
+      } catch (_) {
+        qrDestino.innerHTML = `<span style="color:#b91c1c; font-weight:700; padding:12px;">Erro ao gerar QR</span>`;
+      }
+    }
+
+    function aplicarPayloadSeNovo(payload) {
+      if (!payload || !payload.cat || !payload.num) return;
+      const dia = payload.dia || hojeISO();
+      const cat = String(payload.cat).toUpperCase();
+      const num = Number(payload.num);
+      const reemissao = Boolean(payload.reemissao);
+      const ts = Number(payload.ts) || 0;
+
+      const chave = `${dia}|${cat}|${num}|${reemissao ? 1 : 0}|${ts}`;
+      if (chave === ultimoPayloadKey) return;
+      ultimoPayloadKey = chave;
+
+      renderizarQr({ dia, cat, num, reemissao, ts });
+    }
+
+    async function buscarQrServidor() {
+      try {
+        const dia = hojeISO();
+        const res = await fetch(
+          `${API_URL}?acao=qr_monitor_get&dia=${encodeURIComponent(dia)}`,
+          { credentials: "same-origin", cache: "no-store" }
+        );
+        const data = await res.json();
+        if (res.ok && data.ok && data.qr) {
+          aplicarPayloadSeNovo(data.qr);
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function consolidarHistorico(itens) {
+      if (!Array.isArray(itens) || itens.length === 0) return [];
+      const cron = [...itens].sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+      const mapa = new Map();
+      cron.forEach((it) => {
+        const chave = `${it.senha}|${Number(it.guiche) || 0}`;
+        if (!mapa.has(chave)) {
+          mapa.set(chave, { ...it, guiche: Number(it.guiche) || 0, repeticoes: 0, ultimoTs: Number(it.ts) || 0 });
+        } else {
+          const cur = mapa.get(chave);
+          cur.repeticoes += 1;
+          cur.ultimoTs = Math.max(cur.ultimoTs, Number(it.ts) || 0);
+        }
+      });
+      return Array.from(mapa.values()).sort((a, b) => b.ultimoTs - a.ultimoTs).slice(0, 6);
+    }
+
+    async function atualizarTv() {
+      try {
+        const estado = await apiEstado(hojeISO());
+        const cons = consolidarHistorico(estado.historico || []);
+        const atual = estado.atual;
+
+        if (atual) {
+          const match = cons.find((h) => h.senha === atual.senha && h.guiche === Number(atual.guiche));
+          const rep = match ? match.repeticoes : (Number(atual.repetida) === 1 ? 1 : 0);
+          tvAtualCard.classList.toggle("repetida", rep > 0);
+          tvSenha.textContent = atual.senha;
+          tvAsteriscos.textContent = rep > 0 ? "*".repeat(rep) : "";
+          tvGuiche.textContent = `Guichê ${atual.guiche}`;
+          tvCat.textContent = CATEGORIAS[atual.cat]?.nome || atual.cat;
+        }
+
+        histLista.innerHTML = cons.map((h) => {
+          const rep = h.repeticoes > 0;
+          return `
+            <div class="hist-item ${h.cat || "G"}${rep ? " repetida" : ""}">
+              <div>
+                <strong style="font-size:22px;">${h.senha}</strong>
+                <span style="color:var(--rep-text); font-weight:900;">${rep ? "*".repeat(h.repeticoes) : ""}</span>
+                <div style="font-size:12px; color:var(--muted);">${CATEGORIAS[h.cat]?.nome || h.cat}</div>
+              </div>
+              <strong style="color:var(--accent);">Guichê ${h.guiche}</strong>
+            </div>
+          `;
+        }).join("");
+      } catch (_) {}
+    }
+
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("cat") && qs.get("num")) {
+      renderizarQr({
+        dia: qs.get("dia") || hojeISO(),
+        cat: qs.get("cat").toUpperCase(),
+        num: Number(qs.get("num")),
+        reemissao: qs.get("re") === "1",
+        ts: Date.now()
+      });
+    } else {
+      buscarQrServidor().then((ok) => {
+        if (!ok) {
+          try {
+            const saved = JSON.parse(localStorage.getItem(CHAVE_STORAGE) || "null");
+            if (saved) aplicarPayloadSeNovo(saved);
+          } catch (_) {}
+        }
+      });
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === CHAVE_STORAGE && e.newValue && !qs.get("cat")) {
+        try { aplicarPayloadSeNovo(JSON.parse(e.newValue)); } catch (_) {}
+      }
+    });
+    if ("BroadcastChannel" in window) {
+      const bc = new BroadcastChannel(CANAL_QR);
+      bc.onmessage = (ev) => {
+        if (!qs.get("cat")) aplicarPayloadSeNovo(ev.data);
+      };
+    }
+
+    setInterval(() => {
+      if (!qs.get("cat")) {
+        buscarQrServidor();
+      }
+    }, Math.min(POLL_MS, 2000));
+
+    atualizarTv();
+    setInterval(atualizarTv, POLL_MS);
+  </script>
+</body>
+</html>

@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administração — Gestão de Senhas (LAN)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9; --card: #ffffff; --text: #0f172a; --muted: #475569;
+      --border: #cbd5e1; --ok: #15803d; --err: #b91c1c; --accent: #0f172a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 20px;
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 18px;
+    }
+    .login-box { max-width: 420px; margin: 40px auto; }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+    input, select {
+      padding: 9px 12px; font-size: 14px;
+      border: 1px solid var(--border); border-radius: 8px; background: #fff;
+    }
+    .login-box input { width: 100%; margin-bottom: 12px; }
+    button { cursor: pointer; border: none; border-radius: 9px; font-weight: 700; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; padding: 10px 16px; font-size: 14px; }
+    .btn-logout { background: #e2e8f0; color: var(--text); padding: 8px 14px; font-size: 14px; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; background: #e2e8f0; color: var(--text); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab-btn { padding: 10px 16px; background: #e2e8f0; color: var(--text); font-size: 14px; }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+    .filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    }
+    .kpi .rotulo { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .kpi .valor { font-size: 24px; font-weight: 900; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 9px 10px; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; color: var(--muted); }
+    .alertas { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .alerta {
+      background: #fffbeb; border: 1px solid #f59e0b; color: #78350f;
+      border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600;
+    }
+    .status-msg { margin-top: 8px; font-weight: 600; min-height: 20px; font-size: 13px; }
+    .hidden { display: none !important; }
+    h3 { margin: 20px 0 10px; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="loginCard" class="card login-box">
+      <h1 style="margin-top:0;">Administração — Login</h1>
+      <p style="color:var(--muted); margin-top:0;">Acesso restrito a contas com perfil <strong>admin</strong>.</p>
+      <form id="loginForm">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" required autocomplete="username" placeholder="admin@farmacia.local" />
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" required autocomplete="current-password" placeholder="••••••••" />
+        <button type="submit" class="btn-primary" style="width:100%;">Entrar</button>
+      </form>
+      <div id="loginErro" class="status-msg" style="color:var(--err);"></div>
+    </div>
+
+    <div id="painelCard" class="hidden">
+      <header>
+        <div>
+          <h1 style="margin:0;">Painel Administrativo</h1>
+          <div id="infoAdmin" style="color:var(--muted); font-size:14px; margin-top:4px;"></div>
+        </div>
+        <button id="btnSair" class="btn-logout">Sair</button>
+      </header>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-aba="secRelatorios">Relatórios</button>
+        <button type="button" class="tab-btn" data-aba="secUsuarios">Usuários</button>
+        <button type="button" class="tab-btn" data-aba="secLogs">Logs de Acesso</button>
+      </div>
+
+      <!-- ABA 1: RELATÓRIOS -->
+      <section id="secRelatorios" class="card">
+        <h2 style="margin-top:0;">Relatórios Operacionais e Estatísticos</h2>
+        <div class="filtros">
+          <div>
+            <label for="relInicio">Início</label>
+            <input id="relInicio" type="date" />
+          </div>
+          <div>
+            <label for="relFim">Fim</label>
+            <input id="relFim" type="date" />
+          </div>
+          <div>
+            <label for="maxGapMin">Corte de pausa (min)</label>
+            <input id="maxGapMin" type="number" min="1" max="240" value="30" style="width:130px;" />
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="btnGerarRelatorio" type="button" class="btn-primary">Gerar Relatório</button>
+            <button id="btnExportarRelCsv" type="button" class="btn-logout">Exportar CSV</button>
+          </div>
+        </div>
+        <div id="statusRelatorio" class="status-msg"></div>
+        <div id="criterioTempo" style="color:var(--muted); font-size:12px; margin-bottom:12px;"></div>
+
+        <div class="kpis">
+          <div class="kpi"><div class="rotulo">Emitidas</div><div class="valor" id="kpiEmitidas">0</div></div>
+          <div class="kpi"><div class="rotulo">Chamadas</div><div class="valor" id="kpiChamadas">0</div></div>
+          <div class="kpi"><div class="rotulo">Pendentes</div><div class="valor" id="kpiPendentes">0</div></div>
+          <div class="kpi"><div class="rotulo">Repetições</div><div class="valor" id="kpiRepeticoes">0</div></div>
+        </div>
+
+        <div id="alertasRelatorio" class="alertas"></div>
+
+        <h3>Resumo Mensal Consolidado</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Mês</th><th>Dias</th><th>Emitidas</th><th>Chamadas</th><th>Pendentes</th>
+                <th>Rep.</th><th>Até 14h</th><th>Após 14h</th><th>% Após 14h</th>
+                <th>Conclusão</th><th>Dia Pico</th><th>Média (min)</th><th>DP (min)</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyMensal"></tbody>
+          </table>
+        </div>
+
+        <h3>Relatório Diário Geral</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Dia</th><th>Emitidas</th><th>Chamadas</th><th>Pendentes</th><th>Rep.</th>
+                <th>Até 14h</th><th>Após 14h</th><th>% Após 14h</th><th>Conclusão</th>
+                <th>Pico</th><th>Média (min)</th><th>DP (min)</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyDiario"></tbody>
+          </table>
+        </div>
+
+        <h3>Desempenho por Categoria</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Categoria</th><th>Emitidas</th><th>Chamadas</th><th>Pendentes</th>
+                <th>Amostras</th><th>Média (min)</th><th>DP (min)</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyCategorias"></tbody>
+          </table>
+        </div>
+
+        <h3>Desempenho por Guichê</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Guichê</th><th>Chamadas</th><th>Repetições</th>
+                <th>Amostras</th><th>Média (min)</th><th>DP (min)</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyGuiches"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ABA 2: USUÁRIOS -->
+      <section id="secUsuarios" class="card hidden">
+        <h2 style="margin-top:0;">Gestão de Usuários</h2>
+        <form id="formCriarUsuario" class="filtros">
+          <div>
+            <label for="novoEmail">E-mail</label>
+            <input id="novoEmail" type="email" required placeholder="opera7@farmacia.local" />
+          </div>
+          <div>
+            <label for="novoNome">Nome</label>
+            <input id="novoNome" type="text" placeholder="Guichê 7" />
+          </div>
+          <div>
+            <label for="novoPerfil">Perfil</label>
+            <select id="novoPerfil">
+              <option value="operador">operador</option>
+              <option value="admin">admin</option>
+            </select>
+          </div>
+          <div>
+            <label for="novoSenha">Senha inicial (mín. 6)</label>
+            <input id="novoSenha" type="password" required minlength="6" placeholder="••••••••" />
+          </div>
+          <div>
+            <button type="submit" class="btn-primary">Criar Usuário</button>
+          </div>
+        </form>
+        <div id="statusUsuarios" class="status-msg"></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>E-mail</th><th>Nome</th><th>Perfil</th><th>Status</th><th>Ações</th></tr>
+            </thead>
+            <tbody id="tbodyUsuarios"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ABA 3: LOGS DE ACESSO -->
+      <section id="secLogs" class="card hidden">
+        <h2 style="margin-top:0;">Logs de Acesso (Login)</h2>
+        <div class="filtros">
+          <div>
+            <label for="logInicio">Início</label>
+            <input id="logInicio" type="date" />
+          </div>
+          <div>
+            <label for="logFim">Fim</label>
+            <input id="logFim" type="date" />
+          </div>
+          <div>
+            <label for="logEmail">E-mail</label>
+            <input id="logEmail" type="text" placeholder="ex.: opera1 ou admin" />
+          </div>
+          <div>
+            <label for="logStatus">Resultado</label>
+            <select id="logStatus">
+              <option value="">Todos</option>
+              <option value="1">Sucesso</option>
+              <option value="0">Falha</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="btnBuscarLogs" type="button" class="btn-primary">Consultar</button>
+            <button id="btnExportarLogs" type="button" class="btn-logout">Exportar CSV</button>
+          </div>
+        </div>
+        <div id="statusLogs" class="status-msg"></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Horário</th>
+                <th>E-mail</th>
+                <th>Perfil</th>
+                <th>Status</th>
+                <th>Motivo</th>
+                <th>IP de Origem</th>
+                <th>Navegador / Agente</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyLogs"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module">
+    import { API_URL, CATEGORIAS, hojeISO, apiPost } from "./config.js";
+
+    const loginCard = document.getElementById("loginCard");
+    const painelCard = document.getElementById("painelCard");
+    const loginForm = document.getElementById("loginForm");
+    const loginErro = document.getElementById("loginErro");
+    const btnSair = document.getElementById("btnSair");
+    const infoAdmin = document.getElementById("infoAdmin");
+
+    const relInicio = document.getElementById("relInicio");
+    const relFim = document.getElementById("relFim");
+    const maxGapMin = document.getElementById("maxGapMin");
+    const btnGerarRelatorio = document.getElementById("btnGerarRelatorio");
+    const btnExportarRelCsv = document.getElementById("btnExportarRelCsv");
+    const statusRelatorio = document.getElementById("statusRelatorio");
+    const criterioTempo = document.getElementById("criterioTempo");
+    const alertasRelatorio = document.getElementById("alertasRelatorio");
+
+    const formCriarUsuario = document.getElementById("formCriarUsuario");
+    const statusUsuarios = document.getElementById("statusUsuarios");
+    const tbodyUsuarios = document.getElementById("tbodyUsuarios");
+
+    const logInicio = document.getElementById("logInicio");
+    const logFim = document.getElementById("logFim");
+    const logEmail = document.getElementById("logEmail");
+    const logStatus = document.getElementById("logStatus");
+    const btnBuscarLogs = document.getElementById("btnBuscarLogs");
+    const btnExportarLogs = document.getElementById("btnExportarLogs");
+    const statusLogs = document.getElementById("statusLogs");
+    const tbodyLogs = document.getElementById("tbodyLogs");
+
+    const hoje = hojeISO();
+    relInicio.value = hoje;
+    relFim.value = hoje;
+    logInicio.value = hoje;
+    logFim.value = hoje;
+
+    function esc(v) {
+      return String(v ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function fmtNum(v, sufixo = "") {
+      if (v === null || v === undefined || v === "") return "—";
+      return `${v}${sufixo}`;
+    }
+
+    function trocarAba(idSecao) {
+      ["secRelatorios", "secUsuarios", "secLogs"].forEach((id) => {
+        document.getElementById(id).classList.toggle("hidden", id !== idSecao);
+      });
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.aba === idSecao);
+      });
+      if (idSecao === "secUsuarios") carregarUsuarios();
+      if (idSecao === "secLogs") carregarLogsAcesso();
+      if (idSecao === "secRelatorios") carregarRelatorio();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => trocarAba(btn.dataset.aba));
+    });
+
+    async function carregarRelatorio() {
+      const inicio = relInicio.value || hojeISO();
+      const fim = relFim.value || hojeISO();
+      const gapSeg = Math.max(60, (Number(maxGapMin.value) || 30) * 60);
+
+      statusRelatorio.style.color = "#0f172a";
+      statusRelatorio.textContent = "Carregando relatório...";
+
+      try {
+        const qs = new URLSearchParams({
+          acao: "admin_relatorio_avancado",
+          inicio,
+          fim,
+          max_gap_seg: String(gapSeg),
+        });
+        const res = await fetch(`${API_URL}?${qs.toString()}`, { credentials: "same-origin", cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.erro || "Erro ao consultar relatório.");
+
+        criterioTempo.textContent = data.criterio_tempo || "";
+
+        const porCat = data.por_categoria || [];
+        const totEmit = porCat.reduce((acc, r) => acc + Number(r.emitida || 0), 0);
+        const totCham = porCat.reduce((acc, r) => acc + Number(r.chamada || 0), 0);
+        const totPend = porCat.reduce((acc, r) => acc + Number(r.pendente || 0), 0);
+        const totRep = (data.por_guiche || []).reduce((acc, r) => acc + Number(r.repeticoes || 0), 0);
+
+        document.getElementById("kpiEmitidas").textContent = totEmit;
+        document.getElementById("kpiChamadas").textContent = totCham;
+        document.getElementById("kpiPendentes").textContent = totPend;
+        document.getElementById("kpiRepeticoes").textContent = totRep;
+
+        const alertas = data.alertas || [];
+        alertasRelatorio.innerHTML = alertas.map((a) => `<div class="alerta">${esc(a)}</div>`).join("");
+
+        document.getElementById("tbodyMensal").innerHTML = (data.mensal || []).map((m) => `
+          <tr>
+            <td>${esc(m.mes)}</td><td>${m.dias_com_movimento}</td><td>${m.emitida}</td><td>${m.chamada}</td>
+            <td>${m.pendente}</td><td>${m.repeticoes}</td><td>${m.chamadas_ate_14h}</td><td>${m.chamadas_apos_14h}</td>
+            <td>${m.pct_apos_14h}%</td><td>${m.taxa_conclusao_pct}%</td>
+            <td>${m.dia_pico ? `${esc(m.dia_pico)} (${m.dia_pico_qtd})` : "—"}</td>
+            <td>${fmtNum(m.tempo_medio_min)}</td><td>${fmtNum(m.desvio_padrao_min)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="13" style="text-align:center;color:#64748b;">Sem dados no período.</td></tr>`;
+
+        document.getElementById("tbodyDiario").innerHTML = (data.diario || []).map((d) => `
+          <tr>
+            <td>${esc(d.dia)}</td><td>${d.emitida}</td><td>${d.chamada}</td><td>${d.pendente}</td><td>${d.repeticoes}</td>
+            <td>${d.chamadas_ate_14h}</td><td>${d.chamadas_apos_14h}</td><td>${d.pct_apos_14h}%</td><td>${d.taxa_conclusao_pct}%</td>
+            <td>${d.pico_hora ? `${esc(d.pico_hora)} (${d.pico_qtd})` : "—"}</td>
+            <td>${fmtNum(d.tempo_medio_min)}</td><td>${fmtNum(d.desvio_padrao_min)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="12" style="text-align:center;color:#64748b;">Sem dados no período.</td></tr>`;
+
+        document.getElementById("tbodyCategorias").innerHTML = porCat.map((c) => `
+          <tr>
+            <td>${esc(CATEGORIAS[c.cat]?.nome || c.cat)} (${esc(c.cat)})</td>
+            <td>${c.emitida}</td><td>${c.chamada}</td><td>${c.pendente}</td>
+            <td>${c.amostras_intervalo}</td><td>${fmtNum(c.tempo_medio_min)}</td><td>${fmtNum(c.desvio_padrao_min)}</td>
+          </tr>
+        `).join("");
+
+        document.getElementById("tbodyGuiches").innerHTML = (data.por_guiche || []).map((g) => `
+          <tr>
+            <td>Guichê ${g.guiche}</td><td>${g.total_chamadas}</td><td>${g.repeticoes}</td>
+            <td>${g.amostras_intervalo}</td><td>${fmtNum(g.tempo_medio_min)}</td><td>${fmtNum(g.desvio_padrao_min)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="6" style="text-align:center;color:#64748b;">Sem chamadas no período.</td></tr>`;
+
+        statusRelatorio.style.color = "var(--ok)";
+        statusRelatorio.textContent = "Relatório atualizado.";
+      } catch (err) {
+        statusRelatorio.style.color = "var(--err)";
+        statusRelatorio.textContent = `Erro: ${err.message}`;
+      }
+    }
+
+    async function carregarUsuarios() {
+      statusUsuarios.textContent = "Carregando usuários...";
+      try {
+        const res = await fetch(`${API_URL}?acao=admin_usuarios`, { credentials: "same-origin", cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.erro || "Erro ao listar usuários.");
+
+        tbodyUsuarios.innerHTML = (data.usuarios || []).map((u) => {
+          const ativo = Number(u.ativo) === 1;
+          return `
+            <tr>
+              <td>${u.id}</td>
+              <td>${esc(u.email)}</td>
+              <td>${esc(u.nome)}</td>
+              <td>${esc(u.perfil)}</td>
+              <td style="font-weight:700;color:${ativo ? "var(--ok)" : "var(--err)"}">${ativo ? "Ativo" : "Inativo"}</td>
+              <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn-sm" data-toggle="${u.id}" data-ativo="${ativo ? 0 : 1}">
+                  ${ativo ? "Desativar" : "Ativar"}
+                </button>
+                <button type="button" class="btn-sm" data-reset="${u.id}" data-email="${esc(u.email)}">
+                  Resetar senha
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+        statusUsuarios.textContent = `${(data.usuarios || []).length} usuário(s).`;
+      } catch (err) {
+        statusUsuarios.style.color = "var(--err)";
+        statusUsuarios.textContent = `Erro: ${err.message}`;
+      }
+    }
+
+    formCriarUsuario.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusUsuarios.style.color = "#0f172a";
+      try {
+        await apiPost("admin_criar_usuario", {
+          email: document.getElementById("novoEmail").value.trim(),
+          nome: document.getElementById("novoNome").value.trim(),
+          perfil: document.getElementById("novoPerfil").value,
+          senha: document.getElementById("novoSenha").value,
+        });
+        formCriarUsuario.reset();
+        statusUsuarios.style.color = "var(--ok)";
+        statusUsuarios.textContent = "Usuário criado.";
+        await carregarUsuarios();
+      } catch (err) {
+        statusUsuarios.style.color = "var(--err)";
+        statusUsuarios.textContent = `Erro: ${err.message}`;
+      }
+    });
+
+    tbodyUsuarios.addEventListener("click", async (e) => {
+      const btnToggle = e.target.closest("button[data-toggle]");
+      if (btnToggle) {
+        try {
+          await apiPost("admin_toggle_usuario", {
+            id: Number(btnToggle.dataset.toggle),
+            ativo: Number(btnToggle.dataset.ativo) === 1,
+          });
+          await carregarUsuarios();
+        } catch (err) {
+          statusUsuarios.style.color = "var(--err)";
+          statusUsuarios.textContent = `Erro: ${err.message}`;
+        }
+        return;
+      }
+      const btnReset = e.target.closest("button[data-reset]");
+      if (btnReset) {
+        const nova = prompt(`Nova senha (mín. 6 caracteres) para ${btnReset.dataset.email}:`);
+        if (!nova) return;
+        try {
+          await apiPost("admin_reset_senha", { id: Number(btnReset.dataset.reset), senha: nova });
+          statusUsuarios.style.color = "var(--ok)";
+          statusUsuarios.textContent = `Senha redefinida para ${btnReset.dataset.email}.`;
+        } catch (err) {
+          statusUsuarios.style.color = "var(--err)";
+          statusUsuarios.textContent = `Erro: ${err.message}`;
+        }
+      }
+    });
+
+    function montarQueryLogs() {
+      return new URLSearchParams({
+        inicio: logInicio.value || hojeISO(),
+        fim: logFim.value || hojeISO(),
+        email: (logEmail.value || "").trim(),
+        sucesso: logStatus.value || "",
+      });
+    }
+
+    async function carregarLogsAcesso() {
+      statusLogs.style.color = "#0f172a";
+      statusLogs.textContent = "Carregando logs...";
+      const qs = montarQueryLogs();
+      qs.set("acao", "admin_logs_acesso");
+      qs.set("limite", "300");
+
+      try {
+        const res = await fetch(`${API_URL}?${qs.toString()}`, { credentials: "same-origin", cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.erro || "Falha ao carregar logs.");
+
+        const logs = data.logs || [];
+        tbodyLogs.innerHTML = logs.length
+          ? logs.map((l) => `
+              <tr>
+                <td>${esc(l.criado_em)}</td>
+                <td>${esc(l.email)}</td>
+                <td>${esc(l.perfil || "—")}</td>
+                <td style="font-weight:700;color:${l.sucesso === 1 ? "var(--ok)" : "var(--err)"}">
+                  ${l.sucesso === 1 ? "SUCESSO" : "FALHA"}
+                </td>
+                <td>${esc(l.motivo || "—")}</td>
+                <td><code>${esc(l.ip_origem)}</code></td>
+                <td style="max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(l.user_agent || "")}">
+                  ${esc(l.user_agent || "—")}
+                </td>
+              </tr>
+            `).join("")
+          : `<tr><td colspan="7" style="text-align:center;color:#64748b;">Nenhum registro no período.</td></tr>`;
+
+        statusLogs.style.color = "var(--ok)";
+        statusLogs.textContent = `${logs.length} registro(s) encontrado(s).`;
+      } catch (err) {
+        statusLogs.style.color = "var(--err)";
+        statusLogs.textContent = `Erro: ${err.message}`;
+      }
+    }
+
+    btnGerarRelatorio.addEventListener("click", carregarRelatorio);
+    btnExportarRelCsv.addEventListener("click", () => {
+      const qs = new URLSearchParams({
+        acao: "admin_relatorio_csv",
+        inicio: relInicio.value || hojeISO(),
+        fim: relFim.value || hojeISO(),
+      });
+      window.location.href = `${API_URL}?${qs.toString()}`;
+    });
+
+    btnBuscarLogs.addEventListener("click", carregarLogsAcesso);
+    btnExportarLogs.addEventListener("click", () => {
+      const qs = montarQueryLogs();
+      qs.set("acao", "admin_logs_csv");
+      window.location.href = `${API_URL}?${qs.toString()}`;
+    });
+
+    async function iniciarAdmin(email, perfil) {
+      if (perfil !== "admin") {
+        loginErro.textContent = "Esta conta não possui perfil de administrador.";
+        return;
+      }
+      infoAdmin.textContent = `Administrador: ${email}`;
+      loginCard.classList.add("hidden");
+      painelCard.classList.remove("hidden");
+      await carregarRelatorio();
+    }
+
+    async function checarSessao() {
+      try {
+        const res = await fetch(`${API_URL}?acao=sessao`, { credentials: "same-origin", cache: "no-store" });
+        const data = await res.json();
+        if (data.ok && data.autenticado && data.perfil === "admin") {
+          await iniciarAdmin(data.email || "", data.perfil);
+        } else {
+          painelCard.classList.add("hidden");
+          loginCard.classList.remove("hidden");
+        }
+      } catch {
+        loginErro.textContent = "Não foi possível conectar ao servidor local.";
+      }
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginErro.textContent = "";
+      try {
+        const res = await apiPost("login", {
+          email: document.getElementById("email").value.trim(),
+          senha: document.getElementById("senha").value,
+        });
+        await iniciarAdmin(res.email || "", res.perfil || "");
+      } catch (err) {
+        loginErro.textContent = `Falha no login: ${err.message}`;
+      }
+    });
+
+    btnSair.addEventListener("click", async () => {
+      try { await apiPost("logout"); } catch (_) {}
+      checarSessao();
+    });
+
+    checarSessao();
+  </script>
+</body>
+</html>

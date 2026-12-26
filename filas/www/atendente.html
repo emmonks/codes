@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atendente / Guichê — Gestão de Senhas (LAN)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9; --card: #ffffff; --text: #0f172a; --muted: #475569;
+      --border: #cbd5e1; --g: #1d4ed8; --c: #0f766e; --p: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 20px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 18px;
+    }
+    .login-box { max-width: 420px; margin: 40px auto; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    input, select {
+      padding: 10px 12px; font-size: 16px;
+      border: 1px solid var(--border); border-radius: 8px; background: #fff;
+    }
+    .login-box input { width: 100%; margin-bottom: 14px; }
+    button { cursor: pointer; border: none; border-radius: 10px; font-weight: 700; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #0f172a; color: #fff; padding: 12px 18px; font-size: 15px; width: 100%; }
+    .btn-logout { background: #e2e8f0; color: #0f172a; padding: 8px 14px; font-size: 14px; }
+    .guiche-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .acoes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .btn-chamar {
+      padding: 20px 16px; color: #fff; text-align: left;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .btn-chamar.G { background: var(--g); }
+    .btn-chamar.C { background: var(--c); }
+    .btn-chamar.P { background: var(--p); }
+    .btn-repetir {
+      background: #334155; color: #fff; padding: 20px 16px; text-align: left;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .tecla-badge {
+      display: inline-block; background: rgba(255,255,255,0.2);
+      padding: 2px 8px; border-radius: 6px; font-size: 13px; width: fit-content;
+    }
+    .resumo-linha {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--muted);
+    }
+    .pill {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 999px;
+      padding: 5px 12px; font-weight: 600; color: var(--text);
+    }
+    .atual-box {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px;
+    }
+    .senha-atual { font-size: 44px; font-weight: 900; }
+    .status-msg { margin-top: 12px; font-weight: 600; min-height: 22px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="loginCard" class="card login-box">
+      <h1 style="margin-top:0;">Guichê — Login</h1>
+      <p style="color:var(--muted); margin-top:0;">Entre com suas credenciais locais para chamar senhas.</p>
+      <form id="loginForm">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" required autocomplete="username" placeholder="atendente@farmacia.local" />
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" required autocomplete="current-password" placeholder="••••••••" />
+        <button type="submit" class="btn-primary">Entrar</button>
+      </form>
+      <div id="loginErro" class="status-msg" style="color:#b91c1c;"></div>
+    </div>
+
+    <div id="painelCard" class="hidden">
+      <header>
+        <div>
+          <h1 style="margin:0;">Chamada de Senhas — Guichê</h1>
+          <div id="infoSessao" style="color:var(--muted); font-size:14px; margin-top:4px;"></div>
+        </div>
+        <button id="btnSair" class="btn-logout">Sair</button>
+      </header>
+
+      <div class="card">
+        <label for="selectGuiche">Guichê deste navegador (salvo localmente; digite acima de 6 se expandir):</label>
+        <div class="guiche-bar">
+          <select id="selectGuiche">
+            <option value="1">Guichê 1</option>
+            <option value="2">Guichê 2</option>
+            <option value="3">Guichê 3</option>
+            <option value="4">Guichê 4</option>
+            <option value="5">Guichê 5</option>
+            <option value="6">Guichê 6</option>
+          </select>
+          <input id="inputGuicheCustom" type="number" min="1" max="99" placeholder="Nº guichê" style="width:120px;" />
+          <button id="btnSalvarGuiche" type="button" class="btn-logout" style="padding:10px 14px;">Definir Guichê</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Chamar Próxima Ficha (Atalhos: 1, 2, 3 e R)</h2>
+        <div class="acoes-grid">
+          <button class="btn-chamar G" data-cat="G">
+            <span class="tecla-badge">Tecla 1</span>
+            <span style="font-size:20px;">Chamar Geral</span>
+            <span id="filaG" style="font-size:14px; opacity:0.92;">Chamada: 0 / Emitida: 0</span>
+          </button>
+          <button class="btn-chamar C" data-cat="C">
+            <span class="tecla-badge">Tecla 2</span>
+            <span style="font-size:20px;">Chamar Cadastro</span>
+            <span id="filaC" style="font-size:14px; opacity:0.92;">Chamada: 0 / Emitida: 0</span>
+          </button>
+          <button class="btn-chamar P" data-cat="P">
+            <span class="tecla-badge">Tecla 3</span>
+            <span style="font-size:20px;">Chamar Prioritário</span>
+            <span id="filaP" style="font-size:14px; opacity:0.92;">Chamada: 0 / Emitida: 0</span>
+          </button>
+          <button id="btnRepetir" class="btn-repetir" type="button">
+            <span class="tecla-badge">Tecla R</span>
+            <span style="font-size:20px;">Repetir Chamada</span>
+            <span style="font-size:14px; opacity:0.92;">Reanuncia última senha na TV</span>
+          </button>
+        </div>
+
+        <div class="resumo-linha">
+          <span class="pill" id="resumoTotal">Total: em. 0 • cham. 0 • agu. 0</span>
+          <span class="pill" id="resumoG">G: cham. 0 / agu. 0</span>
+          <span class="pill" id="resumoC">C: cham. 0 / agu. 0</span>
+          <span class="pill" id="resumoP">P: cham. 0 / agu. 0</span>
+        </div>
+
+        <div id="statusChamada" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Última Senha Chamada no Dia</h2>
+        <div class="atual-box">
+          <div>
+            <div id="senhaAtualTexto" class="senha-atual">---</div>
+            <div id="detalheAtualTexto" style="color:var(--muted); font-size:15px;">Aguardando chamada</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      API_URL, POLL_MS, LIMITE_POR_CATEGORIA, CATEGORIAS,
+      ORDEM_CATEGORIAS, hojeISO, apiPost, apiEstado
+    } from "./config.js";
+
+    const STORAGE_KEY_GUICHE = "farmacia_fila_guiche_v1";
+
+    const loginCard = document.getElementById("loginCard");
+    const painelCard = document.getElementById("painelCard");
+    const loginForm = document.getElementById("loginForm");
+    const loginErro = document.getElementById("loginErro");
+    const btnSair = document.getElementById("btnSair");
+    const infoSessao = document.getElementById("infoSessao");
+    const selectGuiche = document.getElementById("selectGuiche");
+    const inputGuicheCustom = document.getElementById("inputGuicheCustom");
+    const btnSalvarGuiche = document.getElementById("btnSalvarGuiche");
+    const btnRepetir = document.getElementById("btnRepetir");
+    const statusChamada = document.getElementById("statusChamada");
+    const senhaAtualTexto = document.getElementById("senhaAtualTexto");
+    const detalheAtualTexto = document.getElementById("detalheAtualTexto");
+
+    const resumoTotal = document.getElementById("resumoTotal");
+    const resumoG = document.getElementById("resumoG");
+    const resumoC = document.getElementById("resumoC");
+    const resumoP = document.getElementById("resumoP");
+
+    let autenticado = false;
+    let emailAtual = "";
+    let ultimaChamadaObj = null;
+    let timerPoll = null;
+
+    function obterGuicheSalvo() {
+      const salvo = Number(localStorage.getItem(STORAGE_KEY_GUICHE));
+      return Number.isInteger(salvo) && salvo >= 1 ? salvo : 1;
+    }
+
+    function aplicarGuicheUI(numGuiche) {
+      const n = Math.max(1, Number(numGuiche) || 1);
+      localStorage.setItem(STORAGE_KEY_GUICHE, String(n));
+      const optExiste = Array.from(selectGuiche.options).some((o) => Number(o.value) === n);
+      if (!optExiste) {
+        const opt = document.createElement("option");
+        opt.value = String(n);
+        opt.textContent = `Guichê ${n}`;
+        selectGuiche.appendChild(opt);
+      }
+      selectGuiche.value = String(n);
+      inputGuicheCustom.value = String(n);
+    }
+
+    aplicarGuicheUI(obterGuicheSalvo());
+    selectGuiche.addEventListener("change", () => aplicarGuicheUI(selectGuiche.value));
+    btnSalvarGuiche.addEventListener("click", () => aplicarGuicheUI(inputGuicheCustom.value));
+
+    function pararPoll() {
+      if (timerPoll) {
+        clearInterval(timerPoll);
+        timerPoll = null;
+      }
+    }
+
+    function contarRepeticoesAtual(estado) {
+      const atual = estado?.atual;
+      if (!atual) return 0;
+      const hist = Array.isArray(estado.historico) ? estado.historico : [];
+      const matches = hist.filter(
+        (h) => h.senha === atual.senha && Number(h.guiche) === Number(atual.guiche)
+      );
+      if (matches.length > 1) return matches.length - 1;
+      return Number(atual.repetida) === 1 ? 1 : 0;
+    }
+
+    async function atualizarEstado() {
+      try {
+        const estado = await apiEstado(hojeISO());
+        infoSessao.textContent = `Data: ${estado.dia} • Usuário: ${emailAtual}`;
+
+        let totalEmitidas = 0;
+        let totalChamadas = 0;
+        let totalAguardando = 0;
+
+        ORDEM_CATEGORIAS.forEach((cat) => {
+          const emitida = Number(estado.filas?.[cat]?.emitida || 0);
+          const chamada = Number(estado.filas?.[cat]?.chamada || 0);
+          const aguardando = Math.max(0, emitida - chamada);
+
+          totalEmitidas += emitida;
+          totalChamadas += chamada;
+          totalAguardando += aguardando;
+
+          const el = document.getElementById(`fila${cat}`);
+          if (el) el.textContent = `Chamada: ${chamada} / Emitida: ${emitida}`;
+          const btn = document.querySelector(`.btn-chamar[data-cat="${cat}"]`);
+          if (btn) btn.disabled = chamada >= emitida || chamada >= LIMITE_POR_CATEGORIA;
+
+          const pill = { G: resumoG, C: resumoC, P: resumoP }[cat];
+          if (pill) pill.textContent = `${cat}: cham. ${chamada} / agu. ${aguardando}`;
+        });
+
+        resumoTotal.textContent = `Total: em. ${totalEmitidas} • cham. ${totalChamadas} • agu. ${totalAguardando}`;
+
+        ultimaChamadaObj = estado.atual || null;
+        btnRepetir.disabled = !ultimaChamadaObj;
+        if (ultimaChamadaObj) {
+          const rep = contarRepeticoesAtual(estado);
+          const sufixoRep = rep > 0 ? ` ${"*".repeat(rep)}` : "";
+          senhaAtualTexto.textContent = `${ultimaChamadaObj.senha}${sufixoRep}`;
+          senhaAtualTexto.style.color = CATEGORIAS[ultimaChamadaObj.cat]?.cor || "#0f172a";
+          detalheAtualTexto.textContent =
+            `${CATEGORIAS[ultimaChamadaObj.cat]?.nome || ultimaChamadaObj.cat} • Guichê ${ultimaChamadaObj.guiche}` +
+            (rep > 0 ? ` • Repetida ${rep}x` : "");
+        } else {
+          senhaAtualTexto.textContent = "---";
+          senhaAtualTexto.style.color = "#0f172a";
+          detalheAtualTexto.textContent = "Nenhuma ficha chamada ainda hoje";
+        }
+      } catch (_) {}
+    }
+
+    function iniciarPainel(email) {
+      autenticado = true;
+      emailAtual = email;
+      loginCard.classList.add("hidden");
+      painelCard.classList.remove("hidden");
+      atualizarEstado();
+      pararPoll();
+      timerPoll = setInterval(atualizarEstado, POLL_MS);
+    }
+
+    async function checarSessao() {
+      try {
+        const res = await fetch(`${API_URL}?acao=sessao`, { credentials: "same-origin", cache: "no-store" });
+        const data = await res.json();
+        if (data.ok && data.autenticado) {
+          iniciarPainel(data.email || "");
+        } else {
+          autenticado = false;
+          pararPoll();
+          painelCard.classList.add("hidden");
+          loginCard.classList.remove("hidden");
+        }
+      } catch {
+        loginErro.textContent = "Não foi possível conectar ao servidor local.";
+      }
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginErro.textContent = "";
+      const email = document.getElementById("email").value.trim();
+      const senha = document.getElementById("senha").value;
+      try {
+        const res = await apiPost("login", { email, senha });
+        iniciarPainel(res.email || email);
+      } catch (err) {
+        loginErro.textContent = `Falha no login: ${err.message}`;
+      }
+    });
+
+    btnSair.addEventListener("click", async () => {
+      try { await apiPost("logout"); } catch (_) {}
+      checarSessao();
+    });
+
+    async function chamarProxima(cat) {
+      const dia = hojeISO();
+      const guiche = obterGuicheSalvo();
+      statusChamada.style.color = "#0f172a";
+      statusChamada.textContent = `Chamando próxima ficha (${CATEGORIAS[cat].nome}) para Guichê ${guiche}...`;
+
+      try {
+        const res = await apiPost("chamar", { cat, guiche, dia });
+        statusChamada.style.color = "#15803d";
+        statusChamada.textContent = `Chamada enviada: ${res.senha} → Guichê ${res.guiche}.`;
+        await atualizarEstado();
+      } catch (err) {
+        statusChamada.style.color = "#b91c1c";
+        statusChamada.textContent = `Erro ao chamar senha: ${err.message}`;
+      }
+    }
+
+    async function repetirUltimaChamada() {
+      if (!ultimaChamadaObj) return;
+      const dia = hojeISO();
+      try {
+        const res = await apiPost("repetir", { dia });
+        statusChamada.style.color = "#1d4ed8";
+        statusChamada.textContent = `Repetindo chamada: ${res.atual.senha} → Guichê ${res.atual.guiche}.`;
+        await atualizarEstado();
+      } catch (err) {
+        statusChamada.style.color = "#b91c1c";
+        statusChamada.textContent = `Erro ao repetir chamada: ${err.message}`;
+      }
+    }
+
+    document.querySelectorAll(".btn-chamar").forEach((btn) => {
+      btn.addEventListener("click", () => chamarProxima(btn.dataset.cat));
+    });
+    btnRepetir.addEventListener("click", repetirUltimaChamada);
+
+    window.addEventListener("keydown", (e) => {
+      if (!autenticado) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const tecla = e.key.toUpperCase();
+      if (tecla === "1") { e.preventDefault(); chamarProxima("G"); }
+      else if (tecla === "2") { e.preventDefault(); chamarProxima("C"); }
+      else if (tecla === "3") { e.preventDefault(); chamarProxima("P"); }
+      else if (tecla === "R") { e.preventDefault(); repetirUltimaChamada(); }
+    });
+
+    checarSessao();
+  </script>
+</body>
+</html>

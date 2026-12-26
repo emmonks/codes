@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minha Ficha — Farmácia (LAN)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #475569;
+      --border: #cbd5e1; --ok: #15803d; --warn: #b45309; --next: #1d4ed8;
+      --g: #1d4ed8; --c: #0f766e; --p: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 18px;
+      display: flex; justify-content: center; min-height: 100vh;
+    }
+    .app { width: 100%; max-width: 460px; align-self: center; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 24px; text-align: center;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .card.quase { border-color: var(--next); background: #eff6ff; }
+    .card.sua-vez { border-color: var(--ok); background: #f0fdf4; }
+    .card.passou { border-color: var(--warn); background: #fffbeb; }
+    .minha-senha { font-size: 56px; font-weight: 900; letter-spacing: 2px; margin: 6px 0; }
+    .status-box {
+      margin: 18px 0; padding: 18px; border-radius: 14px;
+      background: #f8fafc; border: 2px solid var(--border);
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .status-box.quase { background: #dbeafe; border-color: var(--next); color: #1e3a8a; }
+    .status-box.sua-vez { background: #dcfce7; border-color: var(--ok); color: #14532d; }
+    .status-box.passou { background: #fef3c7; border-color: var(--warn); color: #78350f; }
+    .faltam-num { font-size: 44px; font-weight: 900; display: block; margin: 4px 0; }
+    .detalhes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; text-align: left; }
+    .mini-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .mini-label { font-size: 12px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .mini-val { font-size: 20px; font-weight: 800; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="cardFicha" class="card">
+      <div style="color:var(--muted); font-size:14px; font-weight:600;">Farmácia — Acompanhamento da Ficha</div>
+      <div id="minhaSenhaTexto" class="minha-senha">---</div>
+      <div id="categoriaTexto" style="font-weight:700; color:var(--muted);">—</div>
+
+      <div id="statusBox" class="status-box">
+        <div id="statusTitulo" style="font-size:18px; font-weight:800;">Carregando fila...</div>
+        <div id="statusCorpo" style="margin-top:6px; font-size:15px;"></div>
+      </div>
+
+      <div class="detalhes">
+        <div class="mini-box">
+          <div class="mini-label">Chamada Atual (Categoria)</div>
+          <div id="chamadaCategoriaVal" class="mini-val">---</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-label">Última no Painel</div>
+          <div id="ultimoPainelVal" class="mini-val">---</div>
+        </div>
+      </div>
+
+      <div id="infoDia" style="margin-top:14px; font-size:13px; color:var(--muted);"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { CATEGORIAS, hojeISO, formatarSenha, apiEstado } from "./config.js";
+
+    const params = new URLSearchParams(window.location.search);
+    const dia = params.get("dia") || hojeISO();
+    const cat = (params.get("cat") || "G").toUpperCase();
+    const num = Number(params.get("num") || 0);
+
+    const cardFicha = document.getElementById("cardFicha");
+    const minhaSenhaTexto = document.getElementById("minhaSenhaTexto");
+    const categoriaTexto = document.getElementById("categoriaTexto");
+    const statusBox = document.getElementById("statusBox");
+    const statusTitulo = document.getElementById("statusTitulo");
+    const statusCorpo = document.getElementById("statusCorpo");
+    const chamadaCategoriaVal = document.getElementById("chamadaCategoriaVal");
+    const ultimoPainelVal = document.getElementById("ultimoPainelVal");
+    const infoDia = document.getElementById("infoDia");
+
+    const valida = Boolean(CATEGORIAS[cat] && Number.isInteger(num) && num >= 1);
+    minhaSenhaTexto.textContent = valida ? formatarSenha(cat, num) : "Inválida";
+    minhaSenhaTexto.style.color = CATEGORIAS[cat]?.cor || "#0f172a";
+    categoriaTexto.textContent = CATEGORIAS[cat]?.nome || "Categoria desconhecida";
+    infoDia.textContent = `Data de referência: ${dia}`;
+
+    let consultando = false;
+
+    function limparEstados() {
+      cardFicha.classList.remove("quase", "sua-vez", "passou");
+      statusBox.classList.remove("quase", "sua-vez", "passou");
+    }
+
+    function aplicarEstado(classe) {
+      limparEstados();
+      if (classe) {
+        cardFicha.classList.add(classe);
+        statusBox.classList.add(classe);
+      }
+    }
+
+    function renderizarEstado(chamadaCatAtual, atualPainel) {
+      chamadaCategoriaVal.textContent = chamadaCatAtual > 0 ? formatarSenha(cat, chamadaCatAtual) : "Nenhuma";
+      ultimoPainelVal.textContent = atualPainel?.senha
+        ? `${atualPainel.senha} (G${atualPainel.guiche})`
+        : "---";
+
+      const faltam = num - chamadaCatAtual;
+
+      if (faltam === 1) {
+        aplicarEstado("quase");
+        statusTitulo.innerHTML = `Prepare-se! Falta <span class="faltam-num">1</span> ficha antes da sua`;
+        statusCorpo.textContent = "Aproxime-se dos guichês e acompanhe o painel da TV.";
+      } else if (faltam > 1) {
+        aplicarEstado(null);
+        statusTitulo.innerHTML = `Faltam <span class="faltam-num">${faltam}</span> fichas antes da sua`;
+        statusCorpo.textContent = "Mantenha esta tela aberta para acompanhar em tempo real.";
+      } else if (faltam === 0) {
+        aplicarEstado("sua-vez");
+        const guicheTexto = atualPainel?.cat === cat && Number(atualPainel?.num) === num && atualPainel?.guiche
+          ? `Dirija-se ao Guichê ${atualPainel.guiche}.`
+          : "Dirija-se aos guichês e confira o painel da TV.";
+        statusTitulo.textContent = "É A SUA VEZ!";
+        statusCorpo.innerHTML = `<strong style="font-size:20px;">${guicheTexto}</strong>`;
+      } else {
+        aplicarEstado("passou");
+        statusTitulo.textContent = "Sua ficha já foi chamada";
+        statusCorpo.textContent = `A categoria ${CATEGORIAS[cat].nome} já está na senha ${formatarSenha(cat, chamadaCatAtual)}. Caso não tenha ouvido, procure a recepção.`;
+      }
+    }
+
+    async function consultar() {
+      if (!valida || consultando) {
+        if (!valida) {
+          statusTitulo.textContent = "Parâmetros da ficha incompletos";
+          statusCorpo.textContent = "Verifique o QR Code gerado na recepção.";
+        }
+        return;
+      }
+      consultando = true;
+      try {
+        const estado = await apiEstado(dia);
+        const chamadaCatAtual = Number(estado.filas?.[cat]?.chamada || 0);
+        renderizarEstado(chamadaCatAtual, estado.atual || null);
+      } catch (_) {
+      } finally {
+        consultando = false;
+      }
+    }
+
+    consultar();
+    setInterval(consultar, 2500);
+  </script>
+</body>
+</html>
